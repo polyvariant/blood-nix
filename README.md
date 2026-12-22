@@ -55,6 +55,35 @@ Everything else goes to `mkDerivation`.
 - **`fetchBloodDeps`** runs `blood pkg fetch` in a fixed-output derivation, so Blood itself checks tags, commits and content hashes against `package.lock`.
 - **`buildBloodApplication`** builds and tests offline from that cache. Blood checks the package hashes again.
 
+## Using a different Blood
+
+`buildBloodApplication` and the dependency fetcher take the compiler from the `blood` package. To build one app with your own:
+
+```nix
+(pkgs.buildBloodApplication.override { blood = myBlood; }) {
+  # ...
+}
+```
+
+To replace it everywhere, add an overlay after this one:
+
+```nix
+overlays = [
+  blood-nix.overlays.default
+  (final: prev: { blood = myBlood; })
+];
+```
+
+`myBlood` can be any package with a `bin/blood` that finds its standard library. For another release of the prebuilt compiler, use `pkgs.blood.override { sources = ...; }` with the same structure as [`nix/sources.json`](nix/sources.json).
+
+Blood's own packages are pinned to the compiler's version, so a different version needs a new `package.lock` and `depsHash`.
+
 ## Updating Blood
 
-In [`nix/blood.nix`](nix/blood.nix), change `version`, the archive hashes (from the release's `SHA256SUMS.txt`) and the source hash. Apps then need `blood pkg lock` and a new `depsHash`, because Blood's own packages are pinned to the compiler's version.
+```sh
+nix run .#update          # latest release
+nix run .#update 0.0.19   # a specific one
+nix flake check
+```
+
+This rewrites `nix/sources.json`, then relocks the example app and updates its `depsHash`. If anything fails, it puts the old files back. The archive hashes come from the release's own `SHA256SUMS.txt`.

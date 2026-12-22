@@ -1,22 +1,23 @@
 # The prebuilt Blood toolchain: the compiler and its precompiled standard library.
-{ lib, stdenv, bloodStdenv, fetchurl, fetchFromGitHub, autoPatchelfHook }:
+{ lib
+, stdenv
+, bloodStdenv
+, fetchurl
+, fetchFromGitHub
+, autoPatchelfHook
+  # The version and hashes; `nix run .#update` rewrites this file.
+, sources ? lib.importJSON ./sources.json
+}:
 
 let
-  version = "0.0.19";
-
-  # From SHA256SUMS.txt in the matching GitHub release.
-  archives = {
-    aarch64-darwin = { host = "macos-arm64"; sha256 = "7cbb55dae59d7224e2d1fb1c6a204a4d360105c258f7a8a0e463637ced922128"; };
-    x86_64-linux = { host = "linux-x86_64"; sha256 = "1ed9c1a22f26a5de04901a0cd2ac4e5dc86fc74dc1151231d30cc01f88a1b9c8"; };
-    aarch64-linux = { host = "linux-arm64"; sha256 = "248d179c4d42c238a05ab8508b5de2c9ee32782290532274e8056393e46d1e90"; };
-  };
+  inherit (sources) version archives;
 
   # Only needed to rebuild the standard library on Linux; see `installPhase`.
   bloodSource = fetchFromGitHub {
     owner = "anomalyco";
     repo = "blood";
     tag = "v${version}";
-    hash = "sha256-fkkoHXXP4HP/PY4C1gzUXuVzPj5fdqMgUkXZyRf23iE=";
+    hash = sources.source;
   };
 
   system = stdenv.hostPlatform.system;

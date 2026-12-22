@@ -23,10 +23,11 @@
       packages = forAllSystems (pkgs: {
         inherit (pkgs) blood;
         example = pkgs.callPackage ./example/package.nix { };
+        update = pkgs.callPackage ./nix/update.nix { };
       });
 
       checks = forAllSystems (pkgs: {
-        example = self.packages.${pkgs.stdenv.hostPlatform.system}.example;
+        inherit (self.packages.${pkgs.stdenv.hostPlatform.system}) example update;
       });
 
       devShells = forAllSystems (pkgs: {

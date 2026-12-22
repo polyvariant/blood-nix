@@ -9,6 +9,8 @@
 #   }
 #
 # Other arguments go to `mkDerivation`. Put native libraries in `buildInputs`.
+#
+# To use another compiler: `buildBloodApplication.override { blood = myBlood; }`.
 { lib, bloodStdenv, blood, fetchBloodDeps }:
 
 lib.extendMkDerivation {
@@ -34,7 +36,7 @@ lib.extendMkDerivation {
     , ...
     }@args:
     let
-      bloodDeps = if depsHash == null then null else fetchBloodDeps ({
+      bloodDeps = if depsHash == null then null else (fetchBloodDeps.override { inherit blood; }) ({
         inherit pname version src;
         hash = depsHash;
       } // lib.optionalAttrs (args ? sourceRoot) { inherit (args) sourceRoot; });
@@ -77,6 +79,6 @@ lib.extendMkDerivation {
       '';
 
       passthru = { inherit bloodDeps; } // passthru;
-      meta = { inherit mainProgram; platforms = blood.meta.platforms; } // meta;
+      meta = { inherit mainProgram; platforms = blood.meta.platforms or lib.platforms.all; } // meta;
     };
 }
