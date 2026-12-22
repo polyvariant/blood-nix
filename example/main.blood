@@ -1,0 +1,27 @@
+namespace example
+
+pub fn satisfies(requirement: str, version: str) -> bool fails { semver.Error } {
+    let req = semver.VersionReq.parse(requirement)?
+    req.matches(semver.Version.parse(version)?)
+}
+
+pub fn main() -> u8 needs { std.sys.Env, std.sys.Stdio } fails { std.sys.IoError } {
+    let args = std.os.args()
+    if args.len() != 2 {
+        std.sys.Stdio.eprintln("usage: example REQUIREMENT VERSION")
+        return 2
+    }
+    let ok = try { satisfies(args[0], args[1])? } catch {
+        semver.Error { .. } => {
+            std.sys.Stdio.eprintln("example: not a valid requirement or version")
+            return 2
+        }
+    }
+    std.sys.Stdio.write_out("$ok\n")?
+    if ok { 0 } else { 1 }
+}
+
+test "matches a caret requirement" {
+    assert try { satisfies("^1.2", "1.4.0")? } catch { semver.Error { .. } => false }
+    assert !(try { satisfies("^1.2", "2.0.0")? } catch { semver.Error { .. } => true })
+}
