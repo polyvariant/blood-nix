@@ -36,6 +36,17 @@ If the app has no Git dependencies (`.Blood` or `.Git`), use `depsHash = null`.
 
 [`example/`](example) is a complete app that depends on Blood's `semver` package.
 
+## Binary cache
+
+The Blood toolchain is cached at [blood-nix.cachix.org](https://blood-nix.cachix.org). This mostly helps on Linux, where the standard library is otherwise rebuilt from source. Run `cachix use blood-nix`, or add this to your Nix configuration:
+
+```
+extra-substituters = https://blood-nix.cachix.org
+extra-trusted-public-keys = blood-nix.cachix.org-1:Rn5z1w6gncVJEeeT/Ym9s8AWbNj0b3lVwe9UP3d5tgI=
+```
+
+The cache only has builds made with the nixpkgs in this repo's `flake.lock`, so follow `blood-nix/nixpkgs` as in the example above.
+
 ## `buildBloodApplication`
 
 | Argument | Default | Meaning |
