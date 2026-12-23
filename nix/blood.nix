@@ -1,5 +1,5 @@
-# The prebuilt Blood toolchain: the compiler, its precompiled standard library and the C compiler
-# it links with.
+# The prebuilt Blood toolchain: the compiler, its precompiled standard library, the C compiler it
+# links with, and Git for `blood pkg`.
 { lib
 , stdenv
 , bloodStdenv
@@ -7,6 +7,7 @@
 , fetchFromGitHub
 , autoPatchelfHook
 , makeWrapper
+, gitMinimal
   # The version and hashes; `nix run .#update` rewrites this file.
 , sources ? lib.importJSON ./sources.json
 }:
@@ -59,8 +60,10 @@ stdenv.mkDerivation {
     mkdir -p $out/libexec/blood $out/bin
     cp -R . $out/libexec/blood/
     # Blood can't build anything without Clang, so bring one. Setting BLOOD_CC still overrides it.
+    # `blood pkg` needs Git, but prefers one that's already installed.
     makeWrapper $out/libexec/blood/blood $out/bin/blood \
-      --set-default BLOOD_CC ${bloodStdenv.cc}/bin/cc
+      --set-default BLOOD_CC ${bloodStdenv.cc}/bin/cc \
+      --suffix PATH : ${lib.makeBinPath [ gitMinimal ]}
   '' + lib.optionalString stdenv.hostPlatform.isLinux ''
     # `std-store` only loads in the exact compiler binary that built it, and patching the ELF
     # interpreter changes that binary. So patch first, then rebuild `std-store` from source.

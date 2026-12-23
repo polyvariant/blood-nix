@@ -73,7 +73,7 @@ Everything else goes to `mkDerivation`.
 
 ## How it works
 
-- **`blood`** is the prebuilt compiler from the GitHub release, bundled with the Clang it links with (and LLD on Linux), so it works on its own. Set `BLOOD_CC` to use another compiler. On Linux, Nix has to patch the binary, and Blood's standard library only loads in the exact binary that built it. So the package rebuilds the standard library from source there.
+- **`blood`** is the prebuilt compiler from the GitHub release, bundled with Git and the Clang it links with (and LLD on Linux), so it works on its own. Set `BLOOD_CC` to use another compiler. On Linux, Nix has to patch the binary, and Blood's standard library only loads in the exact binary that built it. So the package rebuilds the standard library from source there.
 - **`fetchBloodDeps`** runs `blood pkg fetch` in a fixed-output derivation, so Blood itself checks tags, commits and content hashes against `package.lock`.
 - **`buildBloodApplication`** builds and tests offline from that cache. Blood checks the package hashes again.
 
