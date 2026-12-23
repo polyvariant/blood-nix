@@ -36,6 +36,6 @@ jobs:
           authToken: ${{ secrets.CACHIX_AUTH_TOKEN }}
           skipPush: ${{ github.event_name == 'pull_request' }}
           # The cache is public. Skip sources and this repo's own packages; users only need Blood.
-          pushFilter: '(-source$|-example-|-update-blood$)'
+          pushFilter: '(-source$|-example-|-app-|-update-blood$)'
 
       - run: nix flake check -L

@@ -20,6 +20,11 @@
         buildBloodApplication = final.callPackage ./nix/build-blood-application.nix { };
       };
 
+      templates.default = {
+        path = ./template;
+        description = "A Blood application";
+      };
+
       packages = forAllSystems (pkgs: {
         inherit (pkgs) blood;
         example = pkgs.callPackage ./example/package.nix { };
@@ -28,6 +33,7 @@
 
       checks = forAllSystems (pkgs: {
         inherit (self.packages.${pkgs.stdenv.hostPlatform.system}) example update;
+        template = pkgs.callPackage ./template/package.nix { };
       });
 
       devShells = forAllSystems (pkgs: {

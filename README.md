@@ -2,7 +2,18 @@
 
 Nix packaging for [Blood](https://github.com/anomalyco/blood) applications, dependencies included.
 
-## Usage
+## Start a new app
+
+```sh
+mkdir app && cd app && git init
+nix flake init -t github:polyvariant/blood-nix
+git add .
+nix run
+```
+
+`nix develop` gives you a shell with `blood`.
+
+## Add it to an existing app
 
 ```nix
 {
@@ -89,6 +100,10 @@ overlays = [
 
 Blood's own packages are pinned to the compiler's version, so a different version needs a new `package.lock` and `depsHash`.
 
+## Not tested yet
+
+Apps that link native C libraries, and workspaces with several packages.
+
 ## Updating Blood
 
 ```sh
@@ -98,3 +113,7 @@ nix flake check
 ```
 
 This rewrites `nix/sources.json`, then relocks the example app and updates its `depsHash`. If anything fails, it puts the old files back. The archive hashes come from the release's own `SHA256SUMS.txt`.
+
+## License
+
+Apache 2.0; see [`LICENSE`](LICENSE). Blood itself is MIT-licensed.
