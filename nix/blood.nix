@@ -1,10 +1,12 @@
-# The prebuilt Blood toolchain: the compiler and its precompiled standard library.
+# The prebuilt Blood toolchain: the compiler, its precompiled standard library and the C compiler
+# it links with.
 { lib
 , stdenv
 , bloodStdenv
 , fetchurl
 , fetchFromGitHub
 , autoPatchelfHook
+, makeWrapper
   # The version and hashes; `nix run .#update` rewrites this file.
 , sources ? lib.importJSON ./sources.json
 }:
@@ -40,7 +42,8 @@ stdenv.mkDerivation {
     runHook postUnpack
   '';
 
-  nativeBuildInputs = lib.optional stdenv.hostPlatform.isLinux autoPatchelfHook;
+  nativeBuildInputs = [ makeWrapper ]
+    ++ lib.optional stdenv.hostPlatform.isLinux autoPatchelfHook;
   buildInputs = lib.optional stdenv.hostPlatform.isLinux stdenv.cc.cc.lib;
 
   dontConfigure = true;
@@ -55,7 +58,9 @@ stdenv.mkDerivation {
     runHook preInstall
     mkdir -p $out/libexec/blood $out/bin
     cp -R . $out/libexec/blood/
-    ln -s $out/libexec/blood/blood $out/bin/blood
+    # Blood can't build anything without Clang, so bring one. Setting BLOOD_CC still overrides it.
+    makeWrapper $out/libexec/blood/blood $out/bin/blood \
+      --set-default BLOOD_CC ${bloodStdenv.cc}/bin/cc
   '' + lib.optionalString stdenv.hostPlatform.isLinux ''
     # `std-store` only loads in the exact compiler binary that built it, and patching the ELF
     # interpreter changes that binary. So patch first, then rebuild `std-store` from source.
@@ -65,8 +70,7 @@ stdenv.mkDerivation {
     chmod -R u+w $TMPDIR/blood-source
     (
       cd $TMPDIR/blood-source
-      HOME=$TMPDIR BLOOD_CC=${bloodStdenv.cc}/bin/cc \
-        $out/bin/blood build --std-store $out/libexec/blood/std-store
+      HOME=$TMPDIR $out/bin/blood build --std-store $out/libexec/blood/std-store
     )
   '' + ''
     runHook postInstall
@@ -75,6 +79,14 @@ stdenv.mkDerivation {
   doInstallCheck = true;
   installCheckPhase = ''
     HOME=$TMPDIR $out/bin/blood --version | grep -F "blood ${version}"
+
+    # It must build and run a program with nothing else installed.
+    mkdir $TMPDIR/standalone
+    cd $TMPDIR/standalone
+    echo 'Package { name: "standalone" }' > package.blood
+    printf 'namespace standalone\n\npub fn main() -> u8 { 0 }\n' > main.blood
+    env -i HOME=$TMPDIR PATH=/nonexistent $out/bin/blood build standalone.main -o ./standalone
+    ./standalone
   '';
 
   meta = {
