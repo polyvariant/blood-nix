@@ -24,9 +24,10 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
-      - uses: cachix/install-nix-action@v31
+      # Much faster than the alternatives on macOS: 2-3s, against about 20s or more.
+      - uses: nixbuild/nix-quick-install-action@v36
         with:
-          extra_nix_config: |
+          nix_conf: |
             sandbox = true
 
       # Pull requests only read from the cache.
