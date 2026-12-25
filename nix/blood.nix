@@ -77,8 +77,8 @@ stdenv.mkDerivation {
   nativeBuildInputs = [ makeWrapper ]
     ++ lib.optional stdenv.hostPlatform.isLinux autoPatchelfHook;
   buildInputs = lib.optional stdenv.hostPlatform.isLinux stdenv.cc.cc.lib;
-  # Propagate macOS 15 SDK to downstream devShells and derivations that put blood in
-  # nativeBuildInputs, matching Blood's default macOS 15 target.
+  # Give downstream devShells and derivations that put blood in nativeBuildInputs the same SDK.
+  # They still target nixpkgs's minimum macOS version, through MACOSX_DEPLOYMENT_TARGET.
   depsTargetTargetPropagated = lib.optionals stdenv.hostPlatform.isDarwin [ apple-sdk_15 ];
 
   dontConfigure = true;
@@ -95,10 +95,12 @@ stdenv.mkDerivation {
     mkdir -p $out/libexec/blood $out/bin
     cp -R . $out/libexec/blood/
     # Blood can't build anything without Clang, so bring one. Setting BLOOD_CC still overrides it.
-    # Bundle LLD (for `ld.lld` on Linux and `wasm-ld` everywhere) and Git for `blood pkg`.
+    # Bundle LLD (for `ld.lld` on Linux and `wasm-ld` everywhere), LLVM's tools (such as
+    # `llvm-profdata`, for `blood profile`) and Git for `blood pkg`.
+    # On macOS, Blood would otherwise prefer the SDK of the host's Xcode to the bundled one.
     makeWrapper $out/libexec/blood/blood $out/bin/blood \
       --set-default BLOOD_CC ${lib.getExe bloodCc} \
-      --suffix PATH : ${lib.makeBinPath [ llvmPackages.lld gitMinimal ]}
+      --suffix PATH : ${lib.makeBinPath [ llvmPackages.lld llvmPackages.llvm gitMinimal ]}${lib.optionalString stdenv.hostPlatform.isDarwin " --set-default SDKROOT ${apple-sdk_15.sdkroot}"}
   '' + lib.optionalString stdenv.hostPlatform.isLinux ''
     # `std-store` only loads in the exact compiler binary that built it, and patching the ELF
     # interpreter changes that binary. So patch first, then rebuild `std-store` from source.
@@ -125,6 +127,10 @@ stdenv.mkDerivation {
     printf 'namespace standalone\n\npub fn main() -> u8 { 0 }\n' > main.blood
     env -i HOME=$TMPDIR PATH=/nonexistent $out/bin/blood build standalone.main -o ./standalone
     ./standalone
+  '' + lib.optionalString stdenv.hostPlatform.isDarwin ''
+    # It must use the bundled SDK, not one from the host.
+    otool -l ./standalone | grep -E '^ *sdk ${lib.escapeRegex (lib.versions.majorMinor apple-sdk_15.version)}$'
+  '' + ''
     # Verify WebAssembly compilation works under stdenv's hardening flags without PATH.
     HOME=$TMPDIR PATH=/nonexistent $out/bin/blood build --target wasm32-unknown-unknown standalone.main -o ./standalone.wasm
   '';
