@@ -45,8 +45,10 @@ lib.extendMkDerivation {
       nativeBuildInputs = [ blood ] ++ nativeBuildInputs;
 
       # Blood picks its own compiler unless told otherwise; use the wrapped one, which knows
-      # about `buildInputs`.
-      BLOOD_CC = "${bloodStdenv.cc}/bin/cc";
+      # about `buildInputs`. Keep a `clang` basename so Blood's `link_cc_is_clang` check
+      # stays true (enabling LTO and direct_ld), and reuse `blood`'s wasm-safe wrapper when
+      # available.
+      BLOOD_CC = if blood ? cc then lib.getExe blood.cc else "${bloodStdenv.cc}/bin/clang";
       BLOOD_OFFLINE = "1";
 
       configurePhase = args.configurePhase or ''
