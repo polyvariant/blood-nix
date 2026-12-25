@@ -33,7 +33,21 @@ let
   # direct_ld, and lld/mold, so this wrapper must be named `clang` inside a `bin/` directory.
   # WebAssembly targets bypass the Nix cc-wrapper so host hardening flags (such as
   # `-fzero-call-used-regs` inside a devShell or mkDerivation) are not injected.
-  bloodCc = writeShellScriptBin "clang" ''
+  #
+  # On Linux, Blood also looks for LLD on the host, and would ask for that one (`lld-18`, say),
+  # which doesn't match this Clang. It prefers an `ld.lld` next to `clang`, so put ours there;
+  # Blood 0.0.19 doesn't, so also map versioned names to ours.
+  bloodCc = (writeShellScriptBin "clang" (lib.optionalString stdenv.hostPlatform.isLinux ''
+    args=()
+    for arg in "$@"; do
+      case "$arg" in
+        -fuse-ld=lld-[0-9]*) arg=-fuse-ld=lld ;;
+        -print-prog-name=ld.lld-[0-9]*) arg=-print-prog-name=ld.lld ;;
+      esac
+      args+=("$arg")
+    done
+    set -- "''${args[@]}"
+  '' + ''
     prev=""
     for arg in "$@"; do
       if [ "$arg" = "--" ]; then
@@ -55,7 +69,11 @@ let
     done
     export NIX_CC_WRAPPER_SUPPRESS_TARGET_WARNING="''${NIX_CC_WRAPPER_SUPPRESS_TARGET_WARNING:-1}"
     exec ${lib.getExe' bloodStdenv.cc "clang"} "$@"
-  '';
+  '')).overrideAttrs (old: lib.optionalAttrs stdenv.hostPlatform.isLinux {
+    buildCommand = old.buildCommand + ''
+      ln -s ${lib.getExe' bloodStdenv.cc.bintools "ld.lld"} $out/bin/ld.lld
+    '';
+  });
 in
 stdenv.mkDerivation {
   pname = "blood";
@@ -130,6 +148,13 @@ stdenv.mkDerivation {
   '' + lib.optionalString stdenv.hostPlatform.isDarwin ''
     # It must use the bundled SDK, not one from the host.
     otool -l ./standalone | grep -E '^ *sdk ${lib.escapeRegex (lib.versions.majorMinor apple-sdk_15.version)}$'
+  '' + lib.optionalString stdenv.hostPlatform.isLinux ''
+    # It must use the bundled LLD, not one from the host.
+    mkdir $TMPDIR/host-lld
+    printf '#!${stdenv.shell}\necho "used the host LLD" >&2; exit 1\n' > $TMPDIR/host-lld/ld.lld-18
+    chmod +x $TMPDIR/host-lld/ld.lld-18
+    env -i HOME=$TMPDIR/host-lld PATH=$TMPDIR/host-lld $out/bin/blood build standalone.main -o ./standalone-host-lld
+    ./standalone-host-lld
   '' + ''
     # Verify WebAssembly compilation works under stdenv's hardening flags without PATH.
     HOME=$TMPDIR PATH=/nonexistent $out/bin/blood build --target wasm32-unknown-unknown standalone.main -o ./standalone.wasm
