@@ -55,7 +55,12 @@ lib.extendMkDerivation {
         mkdir -p "$HOME"
         # A checkout's own store would hold stale state from the developer's machine.
         rm -rf .blood
-        ${lib.optionalString (bloodDeps != null) "export BLOOD_PKG_CACHE=${bloodDeps}"}
+        ${lib.optionalString (bloodDeps != null) ''
+          # Blood requires its cache to be owned by the current user.
+          export BLOOD_PKG_CACHE=$TMPDIR/blood-pkgs
+          cp -R ${bloodDeps} "$BLOOD_PKG_CACHE"
+          chmod -R u+w "$BLOOD_PKG_CACHE"
+        ''}
         runHook postConfigure
       '';
 
