@@ -1,18 +1,18 @@
 {
-  "version": "0.0.19",
-  "source": "sha256-fkkoHXXP4HP/PY4C1gzUXuVzPj5fdqMgUkXZyRf23iE=",
+  "version": "0.0.23",
+  "source": "sha256-C40fsI6Ntp9S4sW0sI/bCtBG4T1dXuRvnLr0YodxAQE=",
   "archives": {
     "aarch64-darwin": {
       "host": "macos-arm64",
-      "sha256": "7cbb55dae59d7224e2d1fb1c6a204a4d360105c258f7a8a0e463637ced922128"
+      "sha256": "f211878a859e2c230a952092a10b07979783afc18d68ab321f4ea927c3e34355"
     },
     "aarch64-linux": {
       "host": "linux-arm64",
-      "sha256": "248d179c4d42c238a05ab8508b5de2c9ee32782290532274e8056393e46d1e90"
+      "sha256": "d91624e00ac7560d213b17b6e0e44bd147710971a15a4fbd6985bf6efb506d7e"
     },
     "x86_64-linux": {
       "host": "linux-x86_64",
-      "sha256": "1ed9c1a22f26a5de04901a0cd2ac4e5dc86fc74dc1151231d30cc01f88a1b9c8"
+      "sha256": "22bc7b4896607dfc0d69dab91db54416b94367b81646e77d12054f682866ec9a"
     }
   }
 }
