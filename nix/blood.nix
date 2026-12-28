@@ -99,6 +99,12 @@ stdenv.mkDerivation {
   # They still target nixpkgs's minimum macOS version, through MACOSX_DEPLOYMENT_TARGET.
   depsTargetTargetPropagated = lib.optionals stdenv.hostPlatform.isDarwin [ apple-sdk_15 ];
 
+  # Blood looks up Apple's `clang` even when it uses another one, and gives up if the sandbox
+  # denies that. This also applies to packages built with Blood.
+  propagatedSandboxProfile = lib.optionalString stdenv.hostPlatform.isDarwin ''
+    (allow file-read-metadata (literal "/usr/bin/clang"))
+  '';
+
   dontConfigure = true;
   dontBuild = true;
   # Stripping or re-signing would break the code signature and std-store hash on macOS.

@@ -27,8 +27,9 @@ jobs:
       # Much faster than the alternatives on macOS: 2-3s, against about 20s or more.
       - uses: nixbuild/nix-quick-install-action@v36
         with:
+          # `relaxed` allows the sandbox exception that Blood needs on macOS; see `nix/blood.nix`.
           nix_conf: |
-            sandbox = true
+            sandbox = relaxed
 
       # Pull requests only read from the cache.
       - uses: cachix/cachix-action@v17
