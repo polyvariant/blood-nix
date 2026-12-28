@@ -99,6 +99,12 @@ stdenv.mkDerivation {
   # They still target nixpkgs's minimum macOS version, through MACOSX_DEPLOYMENT_TARGET.
   depsTargetTargetPropagated = lib.optionals stdenv.hostPlatform.isDarwin [ apple-sdk_15 ];
 
+  # Blood looks up Apple's `clang` even when it uses another one, and gives up if the sandbox
+  # denies that. This also applies to packages built with Blood.
+  propagatedSandboxProfile = lib.optionalString stdenv.hostPlatform.isDarwin ''
+    (allow file-read-metadata (literal "/usr/bin/clang"))
+  '';
+
   dontConfigure = true;
   dontBuild = true;
   # Stripping or re-signing would break the code signature and std-store hash on macOS.
@@ -115,9 +121,11 @@ stdenv.mkDerivation {
     # Blood can't build anything without Clang, so bring one. Setting BLOOD_CC still overrides it.
     # Bundle LLD (for `ld.lld` on Linux and `wasm-ld` everywhere), LLVM's tools (such as
     # `llvm-profdata`, for `blood profile`) and Git for `blood pkg`.
+    # Blood would otherwise prefer the host's `wasm-ld-18`, say, to the bundled `wasm-ld`.
     # On macOS, Blood would otherwise prefer the SDK of the host's Xcode to the bundled one.
     makeWrapper $out/libexec/blood/blood $out/bin/blood \
       --set-default BLOOD_CC ${lib.getExe bloodCc} \
+      --set-default BLOOD_WASM_LD ${lib.getExe' llvmPackages.lld "wasm-ld"} \
       --suffix PATH : ${lib.makeBinPath [ llvmPackages.lld llvmPackages.llvm gitMinimal ]}${lib.optionalString stdenv.hostPlatform.isDarwin " --set-default SDKROOT ${apple-sdk_15.sdkroot}"}
   '' + lib.optionalString stdenv.hostPlatform.isLinux ''
     # `std-store` only loads in the exact compiler binary that built it, and patching the ELF
@@ -156,8 +164,12 @@ stdenv.mkDerivation {
     env -i HOME=$TMPDIR/host-lld PATH=$TMPDIR/host-lld $out/bin/blood build standalone.main -o ./standalone-host-lld
     ./standalone-host-lld
   '' + ''
-    # Verify WebAssembly compilation works under stdenv's hardening flags without PATH.
-    HOME=$TMPDIR PATH=/nonexistent $out/bin/blood build --target wasm32-unknown-unknown standalone.main -o ./standalone.wasm
+    # Verify WebAssembly compilation works under stdenv's hardening flags, and with the bundled
+    # linker rather than one from the host.
+    mkdir $TMPDIR/host-wasm-ld
+    printf '#!${stdenv.shell}\necho "used the host wasm-ld" >&2; exit 1\n' > $TMPDIR/host-wasm-ld/wasm-ld-18
+    chmod +x $TMPDIR/host-wasm-ld/wasm-ld-18
+    HOME=$TMPDIR PATH=$TMPDIR/host-wasm-ld $out/bin/blood build --target wasm32-unknown-unknown standalone.main -o ./standalone.wasm
   '';
 
   passthru.cc = bloodCc;

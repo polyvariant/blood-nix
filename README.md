@@ -58,6 +58,10 @@ extra-trusted-public-keys = blood-nix.cachix.org-1:Rn5z1w6gncVJEeeT/Ym9s8AWbNj0b
 
 The cache only has builds made with the nixpkgs in this repo's `flake.lock`, so follow `blood-nix/nixpkgs` as in the example above.
 
+## The macOS sandbox
+
+Nix doesn't sandbox builds on macOS by default. If you've turned that on, use `sandbox = relaxed` instead of `sandbox = true`. Blood looks up `/usr/bin/clang` even when it uses another compiler, and gives up if the sandbox denies that, so its packages ask for an exception that only `relaxed` allows. It lets a build see that the file exists, but not read or run it.
+
 ## `buildBloodApplication`
 
 | Argument | Default | Meaning |
@@ -108,7 +112,7 @@ Apps that link native C libraries, and workspaces with several packages.
 
 ```sh
 nix run .#update          # latest release
-nix run .#update 0.0.19   # a specific one
+nix run .#update 0.0.25   # a specific one
 nix flake check
 ```
 
