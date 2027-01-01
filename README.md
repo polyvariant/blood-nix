@@ -112,7 +112,7 @@ Apps that link native C libraries, and workspaces with several packages.
 
 ```sh
 nix run .#update          # latest release
-nix run .#update 0.0.25   # a specific one
+nix run .#update 0.0.30   # a specific one
 nix flake check
 ```
 
