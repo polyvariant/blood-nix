@@ -78,4 +78,7 @@ if [ -z "$deps_hash" ]; then
 fi
 sed -i "s|$fake|$deps_hash|" "$example"
 
+# Keep the README's example command current.
+sed -i -E "s|(nix run \.#update )[0-9][^ ]*|\1$version|" README.md
+
 echo "updated to blood $version; run 'nix flake check' to test it"

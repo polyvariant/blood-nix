@@ -1,0 +1,112 @@
+name: Update Blood
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '17 6 * * *'
+
+permissions: {}
+
+concurrency:
+  group: ${{ github.workflow }}
+
+jobs:
+  # This runs the new Blood binary outside the Nix sandbox, so it only gets a read-only token.
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      pull-requests: read
+    outputs:
+      current: ${{ steps.check.outputs.current }}
+      version: ${{ steps.check.outputs.version }}
+      patch: ${{ steps.update.outputs.patch }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: main
+          persist-credentials: false
+
+      - name: Check for a new release
+        id: check
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          current=$(jq -er .version nix/sources.json)
+          tag=$(gh api repos/anomalyco/blood/releases/latest --jq .tag_name)
+          version=${tag#v}
+          if [ "$version" = "$current" ]; then
+            echo "Blood $current is already the latest release"
+            exit 0
+          fi
+          # Includes closed ones: closing the pull request skips that release.
+          existing=$(gh pr list --head "update-blood-$version" --state all --json url --jq '.[].url')
+          if [ -n "$existing" ]; then
+            echo "Blood $version already has a pull request: $existing"
+            exit 0
+          fi
+          echo "current=$current" >> "$GITHUB_OUTPUT"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+
+      - uses: nixbuild/nix-quick-install-action@v36
+        if: steps.check.outputs.version
+        with:
+          nix_conf: |
+            sandbox = relaxed
+
+      - name: Update
+        id: update
+        if: steps.check.outputs.version
+        env:
+          VERSION: ${{ steps.check.outputs.version }}
+        run: |
+          nix run .#update "$VERSION"
+          git diff
+          echo "patch=$(git diff --binary | base64 -w0)" >> "$GITHUB_OUTPUT"
+
+  pull-request:
+    needs: update
+    if: needs.update.outputs.version
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: write
+      contents: write
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: main
+
+      - name: Open a pull request
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CURRENT: ${{ needs.update.outputs.current }}
+          VERSION: ${{ needs.update.outputs.version }}
+          PATCH: ${{ needs.update.outputs.patch }}
+        run: |
+          export branch=update-blood-$VERSION
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git switch -c "$branch"
+          base64 -d <<< "$PATCH" | git apply --index
+          git commit -m "Update Blood to $VERSION"
+          # Forced in case an earlier run pushed the branch but failed to open the pull request.
+          git push --force origin "$branch"
+
+          # Pull requests opened with GITHUB_TOKEN don't trigger CI, but explicit dispatches do.
+          # Its results show up on the pull request, because they belong to the same commit.
+          gh workflow run ci.yml --ref "$branch"
+
+          url=$(gh pr create --head "$branch" --base main --title "Update Blood to $VERSION" --body "\
+          Updates Blood from $CURRENT to $VERSION, and relocks the example app.
+
+          Apps need a new \`package.lock\` and \`depsHash\`. Check the [release notes](https://github.com/anomalyco/blood/releases) for breaking changes ([full diff](https://github.com/anomalyco/blood/compare/v$CURRENT...v$VERSION)).")
+          echo "$url"
+
+          gh pr list --state open --author 'app/github-actions' --json number,headRefName \
+            --jq '.[] | select(.headRefName | startswith("update-blood-")) | select(.headRefName != env.branch) | .number' |
+            while read -r number; do
+              gh pr close "$number" --delete-branch --comment "Superseded by $url."
+            done
