@@ -12,5 +12,5 @@ buildBloodApplication {
     ];
   };
   entry = "example.main";
-  depsHash = "sha256-C+dhe/kO1mQYDFShkJ7Ovw2R1Baw8i5d0uHIJgq3oB0=";
+  depsHash = "sha256-I/c9R1lmhMva8gH1MBGph5TD/oUt+hOHwMcA9yE51kc=";
 }
