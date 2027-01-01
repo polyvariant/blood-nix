@@ -110,6 +110,8 @@ Apps that link native C libraries, and workspaces with several packages.
 
 ## Updating Blood
 
+A [daily workflow](.github/workflows/update-blood.yml) opens a pull request for each new release. To update by hand:
+
 ```sh
 nix run .#update          # latest release
 nix run .#update 0.0.30   # a specific one
